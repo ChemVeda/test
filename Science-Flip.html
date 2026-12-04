@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Science Flip Cards — ChemVeda | Attendance</title>
+
+<style>
+  :root { --navy:#0c2342; --ink:#18334b; }
+  * { box-sizing:border-box; }
+  body { margin:0; width:100%; font-family:"DM Sans",system-ui,-apple-system,Segoe UI,Roboto,sans-serif; color:white; background: linear-gradient(rgb(11,31,62), rgb(68,144,173), rgb(165,221,243)); min-height:100vh; }
+  button, input, select { font-family:inherit; }
+  .app-shell { width:100%; min-height:100%; padding:32px 20px 64px; }
+  .masthead { max-width:1050px; margin:0 auto 30px; text-align:center; }
+  .masthead h1 { line-height:1.06; margin:0 0 10px; font-size:64px; font-weight:700; color:#fff; }
+  .masthead p.sub { color:#fff; font-size:22px; margin:0; }
+  .score-strip { display:flex; align-items:center; justify-content:space-between; gap:24px; margin-top:30px; text-align:left; }
+  .progress-track { height:12px; background:#ffffff40; border-radius:99px; overflow:hidden; }
+  .progress-fill { height:100%; width:0; background:#6ee7b7; border-radius:99px; transition:width .35s ease; }
+  .score-pill { background:#ffffff30; border:1px solid #ffffff45; border-radius:14px; padding:10px 18px; white-space:nowrap; }
+  .card-grid { max-width:1050px; margin:auto; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:20px; }
+  .flip-card { perspective:1000px; height:260px; }
+  .flip-inner { position:relative; width:100%; height:100%; transform-style:preserve-3d; transition:transform .55s ease; }
+  .flip-card.flipped .flip-inner { transform:rotateY(180deg); }
+  .flip-front,.flip-back { position:absolute; inset:0; backface-visibility:hidden; -webkit-backface-visibility:hidden; border-radius:18px; background:#fff; color:var(--ink); box-shadow:0 12px 30px #08213e25; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:23px; }
+  .flip-back { transform:rotateY(180deg); gap:8px; }
+  .flip-card.correct .flip-back { outline:3px solid #34d399; }
+  .flip-card.incorrect .flip-back { outline:3px solid #fbbf24; }
+  .reveal { width:100%; height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; cursor:pointer; background:none; border:0; padding:0; }
+  .category { display:inline-block; border-radius:99px; padding:5px 12px; font-size:12px; font-weight:700; }
+  .cat-biology { background:#dcfce7; color:#166534; }
+  .cat-chemistry { background:#dbeafe; color:#1e3a8a; }
+  .cat-physics { background:#ffedd5; color:#9a3412; }
+  .cat-other { background:#ede9fe; color:#5b21b6; }
+  .q-text { color:var(--ink); font-weight:700; font-size:20px; line-height:1.3; }
+  .answer { line-height:1.2; color:var(--ink); font-weight:700; font-size:20px; }
+  .explanation { line-height:1.4; color:#40576b; font-size:15px; margin:0; }
+  .choice-row { display:flex; gap:9px; justify-content:center; flex-wrap:wrap; margin-top:7px; }
+  .choice { border:0; border-radius:9px; padding:8px 13px; font-weight:700; color:#fff; transition:filter .2s; cursor:pointer; font-size:16px; }
+  .choice:hover:not(:disabled), .action:hover:not(:disabled) { filter:brightness(.88); }
+  .choice:disabled { opacity:.55; cursor:default; }
+  .got { background:#059669; } .not-yet { background:#b45309; }
+  .result { font-weight:700; color:#176447; min-height:20px; }
+  .result.missed { color:#94540b; }
+  .action { border:0; border-radius:12px; padding:12px 24px; font-weight:700; transition:filter .2s; cursor:pointer; background:#0c2342; color:#fff; font-size:18px; }
+  .action:disabled { opacity:.65; cursor:wait; }
+  .completion { background:#fff; color:var(--ink); border-radius:20px; max-width:620px; margin:28px auto 0; padding:28px; text-align:center; box-shadow:0 18px 36px #08213e25; }
+  .completion h2 { margin:0; color:var(--ink); font-size:32px; }
+  .completion p { color:#40576b; font-size:17px; }
+  .submission-form { margin-top:22px; text-align:left; }
+  .field-label { display:block; font-weight:700; color:var(--ink); font-size:16px; margin:14px 0 0; }
+  .name-field { width:100%; border:2px solid #b9ccda; border-radius:10px; padding:12px 14px; margin:7px 0 0; color:var(--ink); background:white; font-size:16px; }
+  .form-row { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .status { min-height:26px; margin-top:12px; font-weight:700; text-align:center; }
+  .status.success { color:#047857; }
+  .status.error { color:#b91c1c; }
+  .status.info { color:#1e40af; }
+  .final-score { font-weight:700; font-size:18px; color:var(--ink); margin:14px 0 0; }
+  .loading { max-width:1050px; margin:20px auto; background:#ffffff22; border:1px solid #ffffff45; border-radius:14px; padding:16px; text-align:center; font-weight:600; }
+  .top-actions { max-width:1050px; margin:0 auto 16px; display:flex; justify-content:space-between; align-items:center; gap:12px; }
+  .small-btn { background:#ffffff30; border:1px solid #ffffff55; color:#fff; border-radius:99px; padding:8px 14px; font-weight:700; cursor:pointer; font-size:14px; }
+  button:focus-visible,input:focus-visible { outline:3px solid #fbbf24; outline-offset:3px; }
+  [hidden] { display:none!important; }
+  @media(max-width:850px) { .card-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } .masthead h1 { font-size:44px; } }
+  @media(max-width:580px) {
+    .app-shell { padding:25px 14px 48px; }
+    .card-grid { grid-template-columns:1fr; }
+    .flip-card { height:245px; }
+    .score-strip { gap:12px; }
+    .score-pill { padding:9px 11px; }
+    .form-row { grid-template-columns:1fr; }
+    .masthead h1 { font-size:38px; }
+  }
+  @media(prefers-reduced-motion:reduce) { .flip-inner,.progress-fill { transition:none; } }
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <header class="masthead">
+    <h1>Science Flip Cards</h1>
+    <p class="sub">Tap a card to reveal the correct answer and why it works.</p>
+    <div class="score-strip">
+      <div style="flex:1">
+        <span style="display:block; margin-bottom:8px; color:#e0e7ff; font-weight:500; font-size:14px;">Progress</span>
+        <div class="progress-track" role="progressbar" aria-label="Cards completed" aria-valuemin="0" aria-valuemax="12" aria-valuenow="0" id="progress-track">
+          <div class="progress-fill" id="progress-bar"></div>
+        </div>
+      </div>
+      <div class="score-pill">
+        <span style="color:#e0e7ff; font-weight:700; font-size:16px;">Score&nbsp;&nbsp;</span> <strong id="score-display" aria-live="polite">0/0</strong>
+      </div>
+    </div>
+  </header>
+
+  
+
+  <main>
+    <section class="card-grid" id="card-grid" aria-label="Science questions"></section>
+
+    <section id="completion" class="completion" aria-labelledby="completion-title">
+      <h2 id="completion-title">Mark Your Attendance</h2>
+      <p>Please enter your details to mark your attendance.</p>
+      <p id="final-score" class="final-score" aria-live="polite">Score: 0 / 0 - Answered: 0 / 0</p>
+
+      <form id="attendance-form" class="submission-form" novalidate>
+        <label class="field-label" for="student-name">Student Name</label>
+        <input id="student-name" class="name-field" type="text" maxlength="80" required autocomplete="name" placeholder="Enter your full name">
+
+        <label class="field-label" for="student-class">Class</label>
+        <input id="student-class" class="name-field" type="text" maxlength="30" required placeholder="Enter your class">
+
+        <button id="submit-attendance" class="action" type="submit" style="width:100%; margin-top:18px;">Submit Attendance</button>
+        <p id="submit-status" class="status" role="status" aria-live="polite"></p>
+       
+      </form>
+    </section>
+
+    <div style="text-align:center; margin-top:24px;">
+      <button type="button" id="reset-button" class="action">Play Again</button>
+    </div>
+  </main>
+</div>
+
+<script>
+const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxWcW8y5YSWJh6K6LRFQm3qbUwFhZyWpGNALcJ6OFP1DH9QsgCHJ0elFJhRmWRzv3zGGQ/exec";
+
+const FALLBACK_CARDS = [
+  {
+    "category": "🌿 Biology",
+    "question": "What gas do plants absorb during photosynthesis?",
+    "answer": "Carbon dioxide (CO₂)",
+    "explanation": "Plants use carbon dioxide, water, and sunlight to make sugar, releasing oxygen."
+  },
+  {
+    "category": "⚗️ Chemistry",
+    "question": "What is the chemical formula for water?",
+    "answer": "H₂O",
+    "explanation": "Each water molecule contains two hydrogen atoms bonded to one oxygen atom."
+  },
+  {
+    "category": "⚡ Physics",
+    "question": "What unit is used to measure force?",
+    "answer": "Newtons (N)",
+    "explanation": "One newton is the force needed to accelerate one kilogram by one metre per second squared."
+  },
+  {
+    "category": "🌿 Biology",
+    "question": "What is the powerhouse of the cell?",
+    "answer": "The mitochondria",
+    "explanation": "Mitochondria release usable energy from food through cellular respiration."
+  },
+  {
+    "category": "⚗️ Chemistry",
+    "question": "What are the three common states of matter?",
+    "answer": "Solid, liquid, and gas",
+    "explanation": "These states differ in how freely their particles move and how closely they pack together."
+  },
+  {
+    "category": "⚡ Physics",
+    "question": "How fast does light travel in a vacuum?",
+    "answer": "About 300,000 km per second",
+    "explanation": "Its exact speed in a vacuum is 299,792,458 metres per second."
+  },
+  {
+    "category": "🌿 Biology",
+    "question": "What organ pumps blood around the body?",
+    "answer": "The heart",
+    "explanation": "The heart's muscular contractions circulate blood through the lungs and the rest of the body."
+  },
+  {
+    "category": "⚗️ Chemistry",
+    "question": "What is the pH of pure water at 25°C?",
+    "answer": "7 (neutral)",
+    "explanation": "At 25°C, pure water has equal concentrations of hydrogen and hydroxide ions."
+  },
+  {
+    "category": "⚡ Physics",
+    "question": "What force pulls objects toward Earth?",
+    "answer": "Gravity",
+    "explanation": "Earth's mass attracts other masses, pulling nearby objects toward its centre."
+  },
+  {
+    "category": "🌿 Biology",
+    "question": "What molecule carries genetic information?",
+    "answer": "DNA (deoxyribonucleic acid)",
+    "explanation": "The sequence of bases in DNA stores instructions used by living cells."
+  },
+  {
+    "category": "⚗️ Chemistry",
+    "question": "What gas do we breathe out in greater proportion than we breathe in?",
+    "answer": "Carbon dioxide (CO₂)",
+    "explanation": "Cells produce carbon dioxide as they release energy from food; the lungs remove it."
+  },
+  {
+    "category": "⚡ Physics",
+    "question": "What type of energy does a moving object have?",
+    "answer": "Kinetic energy",
+    "explanation": "Kinetic energy is energy due to motion; it increases with mass and speed."
+  }
+];
+
+const grid = document.getElementById('card-grid');
+const scoreDisplay = document.getElementById('score-display');
+const progressBar = document.getElementById('progress-bar');
+const progressTrack = document.getElementById('progress-track');
+const finalScoreEl = document.getElementById('final-score');
+const submitButton = document.getElementById('submit-attendance');
+const statusEl = document.getElementById('submit-status');
+
+let cardsData = [];
+let total = 0, score = 0, answered = 0, submitted = false;
+
+function categoryClass(cat){
+  const c = (cat||"").toLowerCase();
+  if (c.includes("bio")) return "cat-biology";
+  if (c.includes("chem")) return "cat-chemistry";
+  if (c.includes("phys")) return "cat-physics";
+  return "cat-other";
+}
+function cleanCategory(cat){ return (cat||"General").toString().trim() || "General"; }
+function escapeHtml(s){ return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+
+function updateScore(){
+  scoreDisplay.textContent = `${score}/${total}`;
+  progressBar.style.width = total ? `${answered/total*100}%` : "0%";
+  progressTrack.setAttribute("aria-valuemax", String(total));
+  progressTrack.setAttribute("aria-valuenow", String(answered));
+  finalScoreEl.textContent = `Score: ${score} / ${total} - Answered: ${answered} / ${total}`;
+}
+
+function renderCards(list){
+  cardsData = list;
+  total = list.length; score = 0; answered = 0; submitted = false;
+  submitButton.disabled = false; submitButton.hidden = false; submitButton.textContent = "Submit Attendance";
+  statusEl.textContent = ""; statusEl.className = "status";
+  grid.innerHTML = "";
+  list.forEach((card, i) => {
+    const article = document.createElement("article");
+    article.className = "flip-card";
+    article.dataset.card = String(i+1);
+    article.innerHTML = `
+      <div class="flip-inner">
+        <div class="flip-front">
+          <button class="reveal" type="button" aria-label="Reveal answer to question ${i+1}">
+            <span class="category ${categoryClass(card.category)}">${escapeHtml(cleanCategory(card.category))}</span>
+            <span class="q-text">${escapeHtml(card.question)}</span>
+          </button>
+        </div>
+        <div class="flip-back">
+          <strong class="answer">${escapeHtml(card.answer)}</strong>
+          <p class="explanation">${escapeHtml(card.explanation || "")}</p>
+          <div class="choice-row">
+            <button type="button" class="choice got">Got it! ✓</button>
+            <button type="button" class="choice not-yet">Not yet ✕</button>
+          </div>
+          <span class="result" hidden aria-live="polite"></span>
+        </div>
+      </div>`;
+    grid.appendChild(article);
+  });
+  grid.querySelectorAll(".flip-card").forEach(card => {
+    const reveal = card.querySelector(".reveal");
+    const choices = card.querySelectorAll(".choice");
+    choices.forEach(b => b.disabled = true);
+    reveal.addEventListener("click", () => {
+      if (card.classList.contains("flipped")) return;
+      card.classList.add("flipped");
+      reveal.disabled = true;
+      choices.forEach(b => b.disabled = false);
+      setTimeout(()=> choices[0].focus(), 560);
+    });
+    choices.forEach(button => button.addEventListener("click", () => {
+      if (card.dataset.answered === "true") return;
+      const knewIt = button.classList.contains("got");
+      card.dataset.answered = "true";
+      card.classList.add(knewIt ? "correct" : "incorrect");
+      if (knewIt) score++;
+      answered++;
+      choices.forEach(c => c.hidden = true);
+      const result = card.querySelector(".result");
+      result.textContent = knewIt ? "✓ Marked as known" : "Keep practicing";
+      result.classList.toggle("missed", !knewIt);
+      result.hidden = false;
+      updateScore();
+    }));
+  });
+  updateScore();
+}
+
+async function loadCards(){
+  try {
+    const res = await fetch(APPS_SCRIPT_URL + "?action=getCards", { method: "GET", redirect: "follow" });
+    const data = await res.json();
+    if (data && data.ok && Array.isArray(data.cards) && data.cards.length) {
+      renderCards(data.cards);
+    } else { throw new Error("No cards returned"); }
+  } catch (err) {
+    renderCards(FALLBACK_CARDS);
+  }
+}
+
+document.getElementById("attendance-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (submitted) return;
+  const name = document.getElementById("student-name").value.trim();
+  const cls = document.getElementById("student-class").value.trim();
+  if (!name) { document.getElementById("student-name").focus(); statusEl.textContent = "Please enter your name."; statusEl.className="status error"; return; }
+  if (!cls) { document.getElementById("student-class").focus(); statusEl.textContent = "Please enter your class."; statusEl.className="status error"; return; }
+  if (total && answered !== total) {
+    statusEl.textContent = "Please complete all cards to submit attendance.";
+    statusEl.className = "status error"; return;
+  }
+  submitButton.disabled = true;
+  submitButton.textContent = "Submitting...";
+  statusEl.textContent = "";
+  statusEl.className = "status info";
+  const payload = { action: "submitAttendance", name: name, className: cls, score: score, total: total, status: "Present", submitted_at: new Date().toISOString() };
+  try {
+    const res = await fetch(APPS_SCRIPT_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(payload) });
+    const data = await res.json().catch(()=> ({}));
+    if (data && data.ok === false) throw new Error(data.error || "Submit failed");
+    submitted = true;
+    statusEl.textContent = "Attendance submitted successfully.";
+    statusEl.className = "status success";
+    submitButton.textContent = "Attendance Submitted";
+    submitButton.hidden = true;
+  } catch (err) {
+    console.error(err);
+    statusEl.textContent = "Something went wrong. Please try again.";
+    statusEl.className = "status error";
+    submitButton.disabled = false;
+    submitButton.textContent = "Submit Attendance";
+  }
+});
+
+document.getElementById("reset-button").addEventListener("click", () => {
+  renderCards(cardsData.length ? cardsData : FALLBACK_CARDS);
+  statusEl.textContent = "";
+  statusEl.className = "status info";
+  document.getElementById("card-grid").scrollIntoView({behavior:"smooth"});
+});
+loadCards();
+</script>
+</body>
+</html>
